@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    container_name: pm_database
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: project_management
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d project_management"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Django Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pm_backend
+    restart: unless-stopped
+    environment:
+      - DEBUG=True
+      - DJANGO_SECRET_KEY=your-secret-key-change-in-production
+      - POSTGRES_DB=project_management
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - ALLOWED_HOSTS=localhost,127.0.0.1,backend
+      - CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://frontend:3000
+    volumes:
+      - static_volume:/app/staticfiles
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    command: ["bash", "-c", "echo 'Waiting for database...' && while ! pg_isready -h db -p 5432 -U postgres; do sleep 2; done && echo 'Database ready!' && python manage.py migrate --noinput && python manage.py collectstatic --noinput --clear && python manage.py shell -c \"from django.contrib.auth import get_user_model; User = get_user_model(); User.objects.filter(username='admin').exists() or User.objects.create_superuser('admin', 'admin@example.com', 'admin123'); print('Superuser ready')\" && python manage.py shell -c \"from apps.core.models import Organization, Project, Task; org, created = Organization.objects.get_or_create(slug='demo', defaults={'name': 'Demo Organization', 'contact_email': 'demo@example.com'}); project, _ = Project.objects.get_or_create(organization=org, name='Demo Project', defaults={'status': 'ACTIVE'}); Task.objects.get_or_create(project=project, title='Sample Task 1', defaults={'status': 'TODO', 'priority': 'HIGH'}); Task.objects.get_or_create(project=project, title='Sample Task 2', defaults={'status': 'IN_PROGRESS', 'priority': 'MEDIUM'}); Task.objects.get_or_create(project=project, title='Sample Task 3', defaults={'status': 'DONE', 'priority': 'LOW'}); print('Demo data ready')\" && echo 'Starting server...' && gunicorn --bind 0.0.0.0:8000 --workers 2 --threads 2 config.wsgi:application"]
+
+  # Next.js Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_GRAPHQL_URL=http://localhost:8000/graphql/
+    container_name: pm_frontend
+    restart: unless-stopped
+    environment:
+      - NEXT_PUBLIC_GRAPHQL_URL=http://localhost:8000/graphql/
+      - NODE_ENV=production
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  static_volume:
+
+networks:
+  default:
+    name: pm_network
