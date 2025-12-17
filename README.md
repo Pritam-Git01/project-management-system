@@ -1,8 +1,54 @@
-# Mini Project Management System
+# Project Management System
 
-A full-stack multi-tenant project management application built with Django, GraphQL, Next.js, and PostgreSQL.
+A full-stack multi-tenant project management application built with Django, GraphQL, Next.js, and PostgreSQL. This project demonstrates a complete production-ready setup with organization-based data isolation, real-time task management, and a modern React frontend.
 
 ![Tech Stack](https://img.shields.io/badge/Django-4.2-green) ![Tech Stack](https://img.shields.io/badge/Next.js-14-black) ![Tech Stack](https://img.shields.io/badge/GraphQL-Graphene-pink) ![Tech Stack](https://img.shields.io/badge/PostgreSQL-15-blue)
+
+## About The Project
+
+This is a **multi-tenant project management tool** where multiple organizations can manage their projects and tasks independently. Each organization has complete data isolation - they can only see and manage their own projects, tasks, and comments.
+
+### What You Can Do
+
+- **Create Organizations** - Set up separate workspaces for different teams or companies
+- **Manage Projects** - Track project progress with status updates and due dates
+- **Handle Tasks** - Create, assign, prioritize, and track tasks through their lifecycle
+- **Collaborate** - Add comments to tasks for team discussions
+- **Visualize Work** - Switch between list view and Kanban board for task management
+- **Track Progress** - View statistics and completion rates at project and organization level
+
+### User Flow
+```
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│  Select/Create  │────▶│  View Projects  │────▶│  Project Detail │
+│  Organization   │     │  Dashboard      │     │  + Tasks        │
+└─────────────────┘     └─────────────────┘     └─────────────────┘
+                                                        │
+                        ┌─────────────────┐             │
+                        │  Task Detail    │◀────────────┘
+                        │  + Comments     │
+                        └─────────────────┘
+```
+
+1. **Landing Page** → Select an existing organization or create a new one
+2. **Dashboard** → View organization statistics, active projects, and quick actions
+3. **Projects List** → Browse all projects with filtering by status and search
+4. **Project Detail** → View project info, statistics, and all tasks (list or Kanban view)
+5. **Task Management** → Create/edit tasks, change status via drag-drop, set priorities
+6. **Task Detail** → View full task info, update status, add comments
+
+### Data Model
+```
+Organization (tenant)
+    └── Project
+            └── Task
+                  └── Comment
+```
+
+- **Organization**: The top-level tenant. All data is scoped to an organization.
+- **Project**: Belongs to one organization. Has status (Active, Completed, On Hold, Cancelled).
+- **Task**: Belongs to one project. Has status, priority, assignee, and due date.
+- **Comment**: Belongs to one task. Enables team collaboration.
 
 ## Features
 
@@ -12,6 +58,39 @@ A full-stack multi-tenant project management application built with Django, Grap
 - **Kanban Board** - Drag-and-drop task management
 - **Comments** - Collaborative task discussions
 - **Statistics** - Project and organization-level analytics
+- **Responsive Design** - Works on desktop and mobile devices
+
+## Screenshots
+
+| Dashboard | Project Detail | Kanban Board |
+|-----------|----------------|--------------|
+| Organization overview with stats | Project info with task list | Drag-and-drop task management |
+
+> Add your screenshots here after running the application
+
+## Architecture
+```
+┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐
+│                  │     │                  │     │                  │
+│   Next.js App    │────▶│   GraphQL API    │────▶│   PostgreSQL     │
+│   (Frontend)     │     │   (Django)       │     │   (Database)     │
+│                  │     │                  │     │                  │
+│   Port: 3000     │     │   Port: 8000     │     │   Port: 5432     │
+└──────────────────┘     └──────────────────┘     └──────────────────┘
+        │                        │
+        │                        │
+   Apollo Client            Graphene-Django
+   Zustand State            Multi-tenant Middleware
+   shadcn/ui                UUID Primary Keys
+```
+
+### How Multi-Tenancy Works
+
+1. User selects an organization on the landing page
+2. Organization slug is stored in Zustand (persisted to localStorage)
+3. Apollo Client sends `X-Organization-Slug` header with every GraphQL request
+4. Django middleware extracts the header and filters all queries by organization
+5. Each organization only sees their own data
 
 ## Tech Stack
 
@@ -25,7 +104,6 @@ A full-stack multi-tenant project management application built with Django, Grap
 | Container | Docker, Docker Compose |
 
 ## Project Structure
-
 ```
 project-management/
 ├── frontend/                # Next.js application
@@ -56,7 +134,6 @@ project-management/
 - Python 3.11+ (for local backend development)
 
 ### Run with Docker (Recommended)
-
 ```bash
 # Clone and navigate to project
 cd project-management
@@ -71,7 +148,6 @@ docker-compose up --build
 ```
 
 ### Stop Services
-
 ```bash
 # Stop containers
 docker-compose down
@@ -80,10 +156,18 @@ docker-compose down
 docker-compose down -v
 ```
 
+### What to Expect
+
+When you first run the application:
+
+1. **Demo Data** - A demo organization with sample project and tasks is automatically created
+2. **Admin Access** - Login to Django admin at `/admin` with `admin` / `admin123`
+3. **GraphQL Playground** - Test queries at `/graphql/` with interactive documentation
+4. **Frontend** - Select "Demo Organization" to explore the features
+
 ## Local Development Setup
 
 ### Backend
-
 ```bash
 # 1. Start PostgreSQL (using Docker)
 docker run -d \
@@ -116,7 +200,6 @@ python manage.py runserver 0.0.0.0:8000
 ```
 
 ### Frontend
-
 ```bash
 # 1. Install dependencies
 cd frontend
@@ -135,13 +218,11 @@ npm run dev
 ## API Overview
 
 ### GraphQL Endpoint
-
 ```
 POST http://localhost:8000/graphql/
 ```
 
 ### Sample Queries
-
 ```graphql
 # Get all organizations
 query {
@@ -180,7 +261,6 @@ query GetTasks($projectId: UUID!) {
 ```
 
 ### Sample Mutations
-
 ```graphql
 # Create project
 mutation CreateProject($orgSlug: String!, $input: ProjectInput!) {
@@ -216,7 +296,6 @@ mutation UpdateTaskStatus($id: UUID!, $status: String!) {
 | Task Priority | `LOW`, `MEDIUM`, `HIGH`, `URGENT` |
 
 ## Running Tests
-
 ```bash
 # Backend tests
 cd backend
