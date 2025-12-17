@@ -186,7 +186,6 @@ export default function ProjectDetailPage() {
         </div>
 
         {/* Tasks Content */}
-        {/* Tasks Content */}
         <div className="p-4">
           {viewMode === "list" ? (
             <TaskList

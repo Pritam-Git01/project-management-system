@@ -24,6 +24,7 @@ export function TaskBoard({ projectId, tasks, onUpdate }: TaskBoardProps) {
     return acc;
   }, {} as Record<TaskStatus, Task[]>);
 
+  // Store the ORIGINAL task.id (encoded), not decoded
   const handleDragStart = (e: React.DragEvent, taskId: string) => {
     e.dataTransfer.setData("taskId", taskId);
   };
@@ -35,13 +36,18 @@ export function TaskBoard({ projectId, tasks, onUpdate }: TaskBoardProps) {
   const handleDrop = async (e: React.DragEvent, status: TaskStatus) => {
     e.preventDefault();
     const taskId = e.dataTransfer.getData("taskId");
+    
+    // Find task using original ID
     const task = tasks.find((t) => t.id === taskId);
 
     if (!task || task.status === status) return;
 
+    // Decode ID only when sending to backend
+    const decodedId = decodeRelayId(taskId);
+
     try {
       const { data } = await updateTaskStatus({
-        variables: { id: taskId, status },
+        variables: { id: decodedId, status },
         optimisticResponse: {
           updateTaskStatus: {
             __typename: "UpdateTaskStatus",
@@ -106,9 +112,9 @@ export function TaskBoard({ projectId, tasks, onUpdate }: TaskBoardProps) {
             {tasksByStatus[status].length > 0 ? (
               tasksByStatus[status].map((task) => (
                 <div
-                  key={decodeRelayId(task.id)}
+                  key={task.id}
                   draggable
-                  onDragStart={(e) => handleDragStart(e, decodeRelayId(task.id))}
+                  onDragStart={(e) => handleDragStart(e, task.id)}
                   className="cursor-grab active:cursor-grabbing"
                 >
                   <TaskCard task={task} onUpdate={onUpdate} compact />
